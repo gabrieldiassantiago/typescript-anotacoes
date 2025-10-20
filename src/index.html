@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: { 
+                            DEFAULT: '#1a1d21', 
+                            light: '#242830', 
+                            lighter: '#2d323a',
+                            border: '#3a3f4a'
+                        },
+                        coral: { 
+                            DEFAULT: '#ff6b6b', 
+                            light: '#ff8787',
+                            dark: '#ee5a52'
+                        },
+                        accent: {
+                            blue: '#4dabf7',
+                            purple: '#845ef7',
+                            green: '#51cf66'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        body { font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11'; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        
+        .message-bubble { animation: fadeIn 0.3s ease-out; }
+        .typing-indicator { animation: slideUp 0.3s ease-out; }
+        .dot { animation: pulse 1.4s infinite; }
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+        
+        .code-block { position: relative; margin: 1em 0; }
+        .code-block pre { 
+            background: #0d1117 !important; 
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 1em;
+        }
+        .copy-btn { 
+            position: absolute; 
+            top: 8px; 
+            right: 8px; 
+            opacity: 0; 
+            transition: all 0.2s;
+            background: #21262d;
+            border: 1px solid #30363d;
+        }
+        .code-block:hover .copy-btn { opacity: 1; }
+        .copy-btn:hover { background: #30363d; }
+        
+        code { font-family: 'SF Mono', 'Monaco', 'Courier New', monospace; }
+        
+        .prose { max-width: 100%; color: #e4e5e7; }
+        .prose p { margin: 0.75em 0; line-height: 1.7; }
+        .prose ul, .prose ol { margin: 0.75em 0; padding-left: 1.5em; }
+        .prose li { margin: 0.5em 0; line-height: 1.6; }
+        .prose h1, .prose h2, .prose h3 { margin: 1.2em 0 0.6em; font-weight: 600; color: #fff; }
+        .prose h1 { font-size: 1.5em; }
+        .prose h2 { font-size: 1.3em; }
+        .prose h3 { font-size: 1.1em; }
+        .prose blockquote { 
+            border-left: 3px solid #ff6b6b; 
+            padding-left: 1em; 
+            margin: 1em 0; 
+            color: #b8bcc2;
+            font-style: italic;
+        }
+        .prose strong { font-weight: 600; color: #fff; }
+        .prose a { color: #4dabf7; text-decoration: none; border-bottom: 1px solid #4dabf740; }
+        .prose a:hover { border-bottom-color: #4dabf7; }
+        .prose code:not(pre code) { 
+            background: #2d323a; 
+            padding: 0.2em 0.4em; 
+            border-radius: 4px; 
+            font-size: 0.9em;
+            color: #ff8787;
+        }
+        
+        .file-preview-grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); 
+            gap: 10px; 
+        }
+        
+        .scrollbar-custom::-webkit-scrollbar { width: 8px; height: 8px; }
+        .scrollbar-custom::-webkit-scrollbar-track { background: transparent; }
+        .scrollbar-custom::-webkit-scrollbar-thumb { 
+            background: #3a3f4a; 
+            border-radius: 4px; 
+        }
+        .scrollbar-custom::-webkit-scrollbar-thumb:hover { background: #4a5060; }
+        
+        .hover-lift { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+        .hover-lift:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        
+        input[type="text"]:focus, textarea:focus {
+            box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.1);
+        }
+        
+        .message-user {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%);
+        }
+        
+        .message-ai {
+            background: #242830;
+            border: 1px solid #3a3f4a;
+        }
+    </style>
+</head>
+<body class="bg-dark text-white flex h-screen overflow-hidden">
+    <!-- Sidebar -->
+    <aside class="w-80 bg-dark-light border-r border-dark-border flex flex-col">
+        <!-- Sidebar Header -->
+        <div class="p-5 border-b border-dark-border">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-coral to-coral-dark rounded-xl flex items-center justify-center shadow-lg">
+                        <i data-lucide="sparkles" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg">AI Chat</h1>
+                        <p class="text-xs text-gray-400">Powered by Gemini</p>
+                    </div>
+                </div>
+                <button onclick="toggleSettings()" class="p-2 text-gray-400 hover:text-white hover:bg-dark-lighter rounded-lg transition-all">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <button onclick="startNewChat()" class="w-full py-3 bg-coral hover:bg-coral-light rounded-xl font-medium transition-all hover-lift flex items-center justify-center space-x-2">
+                <i data-lucide="plus" class="w-5 h-5"></i>
+                <span>Nova Conversa</span>
+            </button>
+        </div>
+        
+        <!-- History List -->
+        <div class="flex-1 overflow-y-auto p-4 scrollbar-custom">
+            <div class="flex justify-between items-center mb-3 px-2">
+                <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wide flex items-center space-x-2">
+                    <i data-lucide="clock" class="w-4 h-4"></i>
+                    <span>Histórico</span>
+                </h3>
+                <span id="historyCount" class="text-xs text-gray-500 bg-dark-lighter px-2 py-1 rounded-full">0/50</span>
+            </div>
+            <div id="historyList" class="space-y-2"></div>
+        </div>
+        
+        <!-- Sidebar Footer -->
+        <div class="p-4 border-t border-dark-border">
+            <button onclick="clearHistory()" class="w-full py-2 text-sm text-gray-400 hover:text-coral hover:bg-dark-lighter rounded-lg transition-all flex items-center justify-center space-x-2">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                <span>Limpar histórico</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Chat -->
+    <main class="flex-1 flex flex-col bg-dark">
+        <!-- Header -->
+        <header class="bg-dark-light/80 backdrop-blur-sm p-5 border-b border-dark-border flex items-center justify-between sticky top-0 z-10">
+            <div>
+                <h1 class="text-xl font-semibold" id="chatTitle">AI Chat Helper</h1>
+                <p class="text-xs text-gray-400 mt-0.5 flex items-center space-x-1">
+                    <i data-lucide="zap" class="w-3 h-3"></i>
+                    <span>Contexto completo mantido</span>
+                </p>
+            </div>
+            <div class="flex items-center space-x-2">
+                <div class="px-3 py-1.5 bg-accent-green/10 text-accent-green rounded-full text-xs font-medium flex items-center space-x-1.5">
+                    <div class="w-2 h-2 bg-accent-green rounded-full animate-pulse"></div>
+                    <span>Online</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Messages -->
+        <div id="chatContainer" class="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-custom">
+            <div id="welcomeMessage" class="flex flex-col items-center justify-center h-full text-center">
+                <div class="w-24 h-24 bg-gradient-to-br from-coral to-coral-dark rounded-3xl flex items-center justify-center shadow-2xl mb-6 hover-lift">
+                    <i data-lucide="message-circle" class="w-12 h-12"></i>
+                </div>
+                <h2 class="text-3xl font-bold mb-3 bg-gradient-to-r from-coral to-coral-light bg-clip-text text-transparent">Olá</h2>
+                <p class="text-lg text-gray-400 mb-2">Comece uma conversa com o Gemini</p>
+                <p class="text-sm text-gray-500 mb-6 flex items-center space-x-2">
+                    <i data-lucide="file-image" class="w-4 h-4"></i>
+                    <span>Suporte a imagens, PDFs, áudio e vídeo</span>
+                </p>
+                <div class="flex gap-4 text-xs text-gray-500">
+                    <span class="px-3 py-1 bg-dark-light rounded-full flex items-center space-x-1.5">
+                        <i data-lucide="check" class="w-3 h-3"></i>
+                        <span>Contexto completo</span>
+                    </span>
+                    <span class="px-3 py-1 bg-dark-light rounded-full flex items-center space-x-1.5">
+                        <i data-lucide="paperclip" class="w-3 h-3"></i>
+                        <span>Multi-arquivo</span>
+                    </span>
+                    <span class="px-3 py-1 bg-dark-light rounded-full flex items-center space-x-1.5">
+                        <i data-lucide="code" class="w-3 h-3"></i>
+                        <span>Markdown</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <footer class="bg-dark-light/80 backdrop-blur-sm p-5 border-t border-dark-border">
+            <div id="filePreviewContainer" class="hidden mb-4 p-4 bg-dark rounded-xl border border-dark-border">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-sm font-medium text-gray-300 flex items-center space-x-2">
+                        <i data-lucide="paperclip" class="w-4 h-4"></i>
+                        <span>Arquivos anexados</span>
+                    </span>
+                    <button onclick="clearAllFiles()" class="text-xs text-coral hover:text-coral-light font-medium transition-colors flex items-center space-x-1">
+                        <i data-lucide="x" class="w-3 h-3"></i>
+                        <span>Limpar todos</span>
+                    </button>
+                </div>
+                <div id="filePreviewList" class="file-preview-grid"></div>
+            </div>
+            
+            <div class="flex space-x-3 items-end">
+                <input type="file" id="fileInput" accept="image/*,audio/*,video/*,.pdf,.txt,.doc,.docx" multiple class="hidden" onchange="handleFileUpload(event)">
+                
+                <button onclick="document.getElementById('fileInput').click()" 
+                        class="p-3 text-gray-400 hover:text-coral hover:bg-dark-lighter rounded-xl transition-all hover-lift" 
+                        title="Anexar arquivos">
+                    <i data-lucide="paperclip" class="w-6 h-6"></i>
+                </button>
+                
+                <div class="flex-1 relative">
+                    <input 
+                        id="messageInput" 
+                        type="text" 
+                        placeholder="Digite sua mensagem..." 
+                        class="w-full bg-dark p-4 pr-12 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-coral/50 border border-dark-border transition-all"
+                        onkeypress="handleKeyPress(event)"
+                        oninput="toggleSendButton()"
+                    >
+                    <button onclick="sendMessage()" 
+                            id="sendBtn" 
+                            disabled 
+                            class="absolute right-2 top-1/2 -translate-y-1/2 p-2.5 bg-coral hover:bg-coral-light rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-coral">
+                        <i data-lucide="send" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="mt-3 text-xs text-gray-500 text-center flex items-center justify-center space-x-1">
+                <span>Pressione</span>
+                <kbd class="px-1.5 py-0.5 bg-dark-lighter rounded text-gray-400 font-mono">Enter</kbd>
+                <span>para enviar</span>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-dark-light p-8 rounded-2xl w-full max-w-md border border-dark-border shadow-2xl">
+            <div class="flex items-center space-x-3 mb-6">
+                <div class="w-12 h-12 bg-coral/10 rounded-xl flex items-center justify-center">
+                    <i data-lucide="settings" class="w-6 h-6 text-coral"></i>
+                </div>
+                <div>
+                    <h2 class="text-2xl font-bold">Configurações</h2>
+                    <p class="text-sm text-gray-400">Configure sua API Key</p>
+                </div>
+            </div>
+            
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center space-x-2">
+                    <i data-lucide="key" class="w-4 h-4"></i>
+                    <span>API Key do Gemini</span>
+                </label>
+                <input id="apiKeyInput" 
+                       type="password" 
+                       placeholder="Insira sua chave da API" 
+                       class="w-full p-4 bg-dark rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-coral/50 border border-dark-border transition-all">
+            </div>
+            
+            <div class="bg-dark/50 p-4 rounded-xl mb-6 space-y-2 text-sm text-gray-400">
+                <p class="flex items-center space-x-2">
+                    <i data-lucide="check-circle" class="w-4 h-4 text-accent-green"></i>
+                    <span>Mantém contexto completo da conversa</span>
+                </p>
+                <p class="flex items-center space-x-2">
+                    <i data-lucide="image" class="w-4 h-4 text-accent-blue"></i>
+                    <span>Suporte: imagens, PDFs, áudio, vídeo, texto</span>
+                </p>
+                <p class="flex items-center space-x-2">
+                    <i data-lucide="hard-drive" class="w-4 h-4 text-accent-purple"></i>
+                    <span>Tamanho máximo: 20MB por arquivo</span>
+                </p>
+            </div>
+            
+            <div class="flex justify-end space-x-3">
+                <button onclick="closeSettings()" 
+                        class="px-6 py-3 bg-dark rounded-xl hover:bg-dark-lighter transition-all font-medium flex items-center space-x-2">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                    <span>Cancelar</span>
+                </button>
+                <button onclick="saveApiKey()" 
+                        class="px-6 py-3 bg-coral rounded-xl hover:bg-coral-light transition-all font-medium hover-lift flex items-center space-x-2">
+                    <i data-lucide="check" class="w-4 h-4"></i>
+                    <span>Salvar</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        let apiKey = localStorage.getItem('geminiApiKey') || '';
+        let selectedFiles = [];
+        let currentChatId = null;
+        let chats = JSON.parse(localStorage.getItem('chats')) || [];
+        let conversationHistory = [];
+        const MAX_HISTORY = 50;
+        const MAX_FILE_SIZE = 20 * 1024 * 1024;
+
+        const SUPPORTED_TYPES = {
+            'image/png': 'image',
+            'image/jpeg': 'image',
+            'image/jpg': 'image',
+            'image/webp': 'image',
+            'image/heic': 'image',
+            'image/heif': 'image',
+            'application/pdf': 'file-text',
+            'audio/mpeg': 'music',
+            'audio/mp3': 'music',
+            'audio/wav': 'music',
+            'video/mp4': 'video',
+            'video/mpeg': 'video',
+            'video/mov': 'video',
+            'video/avi': 'video',
+            'video/webm': 'video',
+            'text/plain': 'file-text'
+        };
+
+        marked.setOptions({
+            highlight: function(code, lang) {
+                if (lang && hljs.getLanguage(lang)) {
+                    return hljs.highlight(code, { language: lang }).value;
+                }
+                return hljs.highlightAuto(code).value;
+            },
+            breaks: true,
+            gfm: true
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            lucide.createIcons();
+            if (!apiKey) toggleSettings();
+            else document.getElementById('apiKeyInput').value = apiKey;
+            loadHistory();
+            startNewChat();
+        });
+
+        function toggleSettings() {
+            document.getElementById('settingsModal').classList.toggle('hidden');
+            setTimeout(() => lucide.createIcons(), 10);
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function saveApiKey() {
+            const keyInput = document.getElementById('apiKeyInput');
+            if (keyInput.value.trim()) {
+                apiKey = keyInput.value.trim();
+                localStorage.setItem('geminiApiKey', apiKey);
+                closeSettings();
+                showNotification('API Key salva com sucesso', 'success');
+            } else {
+                showNotification('Por favor, insira a API Key', 'error');
+            }
+        }
+
+        function toggleSendButton() {
+            const input = document.getElementById('messageInput');
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.disabled = !input.value.trim() && selectedFiles.length === 0;
+            lucide.createIcons();
+        }
+
+        function startNewChat() {
+            currentChatId = Date.now();
+            conversationHistory = [];
+            document.getElementById('chatContainer').innerHTML = `
+                <div id="welcomeMessage" class="flex flex-col items-center justify-center h-full text-center">
+                    <div class="w-24 h-24 bg-gradient-to-br from-coral to-coral-dark rounded-3xl flex items-center justify-center shadow-2xl mb-6 hover-lift">
+                        <i data-lucide="message-circle" class="w-12 h-12"></i>
+                    </div>
+                    <h2 class="text-3xl font-bold mb-3 bg-gradient-to-r from-coral to-coral-light bg-clip-text text-transparent">Olá, tudo certo?</h2>
+                    <p class="text-lg text-gray-400 mb-2">Comece uma conversa com o Gemini</p>
+                    <p class="text-sm text-gray-500 mb-6 flex items-center space-x-2">
+                        <i data-lucide="file-image" class="w-4 h-4"></i>
+                        <span>Suporte a imagens, PDFs, áudio e vídeo</span>
+                    </p>
+                    <div class="flex gap-4 text-xs text-gray-500">
+                        <span class="px-3 py-1 bg-dark-light rounded-full flex items-center space-x-1.5">
+                            <i data-lucide="check" class="w-3 h-3"></i>
+                            <span>Contexto completo</span>
+                        </span>
+                        <span class="px-3 py-1 bg-dark-light rounded-full flex items-center space-x-1.5">
+                            <i data-lucide="paperclip" class="w-3 h-3"></i>
+                            <span>Multi-arquivo</span>
+                        </span>
+                        <span class="px-3 py-1 bg-dark-light rounded-full flex items-center space-x-1.5">
+                            <i data-lucide="code" class="w-3 h-3"></i>
+                            <span>Markdown</span>
+                        </span>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+            const chat = { id: currentChatId, title: 'Nova conversa', messages: [], apiHistory: [], timestamp: Date.now() };
+            chats.unshift(chat);
+            if (chats.length > MAX_HISTORY) chats = chats.slice(0, MAX_HISTORY);
+            saveChats();
+            loadHistory();
+        }
+
+        function saveChats() {
+            localStorage.setItem('chats', JSON.stringify(chats));
+        }
+
+        function loadHistory() {
+            const historyList = document.getElementById('historyList');
+            const historyCount = document.getElementById('historyCount');
+            historyList.innerHTML = '';
+            historyCount.textContent = `${chats.length}/${MAX_HISTORY}`;
+
+            chats.forEach((chat) => {
+                const item = document.createElement('div');
+                item.className = 'p-3 bg-dark rounded-lg hover:bg-dark-lighter cursor-pointer transition-all text-sm truncate group flex items-center space-x-2 ' + 
+                                 (chat.id === currentChatId ? 'ring-2 ring-coral bg-dark-lighter' : '');
+                
+                item.innerHTML = `
+                    <i data-lucide="message-square" class="w-4 h-4 flex-shrink-0"></i>
+                    <span class="truncate">${chat.title}</span>
+                `;
+                
+                item.onclick = () => loadChat(chat.id);
+                historyList.appendChild(item);
+            });
+            
+            lucide.createIcons();
+        }
+
+        function loadChat(chatId) {
+            const chat = chats.find(c => c.id === chatId);
+            if (!chat) return;
+            currentChatId = chatId;
+            conversationHistory = chat.apiHistory || [];
+            document.getElementById('chatContainer').innerHTML = '';
+            chat.messages.forEach(msg => {
+                addMessageToUI(msg.sender, msg.content, msg.files || []);
+            });
+            loadHistory();
+        }
+
+        function clearHistory() {
+            if (confirm('Deseja limpar todo o histórico?')) {
+                chats = [];
+                saveChats();
+                loadHistory();
+                startNewChat();
+            }
+        }
+
+        function updateChatTitle(message) {
+            const chat = chats.find(c => c.id === currentChatId);
+            if (chat && chat.title === 'Nova conversa') {
+                chat.title = message.substring(0, 30) + (message.length > 30 ? '...' : '');
+                saveChats();
+                loadHistory();
+            }
+        }
+
+        function showTypingIndicator() {
+            const chatContainer = document.getElementById('chatContainer');
+            const typingDiv = document.createElement('div');
+            typingDiv.id = 'typingIndicator';
+            typingDiv.className = 'flex justify-start typing-indicator';
+            typingDiv.innerHTML = `
+                <div class="message-ai max-w-2xl p-5 rounded-2xl rounded-bl-md flex items-center space-x-3">
+                    <div class="flex space-x-1.5">
+                        <div class="w-2.5 h-2.5 bg-coral rounded-full dot"></div>
+                        <div class="w-2.5 h-2.5 bg-coral rounded-full dot"></div>
+                        <div class="w-2.5 h-2.5 bg-coral rounded-full dot"></div>
+                    </div>
+                    <span class="text-gray-400 text-sm">Gemini está pensando...</span>
+                </div>
+            `;
+            chatContainer.appendChild(typingDiv);
+            chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
+        }
+
+        function hideTypingIndicator() {
+            const typing = document.getElementById('typingIndicator');
+            if (typing) typing.remove();
+        }
+
+        function addMessageToUI(sender, content, files = []) {
+            const chatContainer = document.getElementById('chatContainer');
+            const welcome = document.getElementById('welcomeMessage');
+            if (welcome) welcome.remove();
+            hideTypingIndicator();
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `flex ${sender === 'user' ? 'justify-end' : 'justify-start'} message-bubble`;
+
+            const bubble = document.createElement('div');
+            bubble.className = sender === 'user' 
+                ? 'message-user max-w-3xl p-5 rounded-2xl rounded-br-md shadow-lg' 
+                : 'message-ai max-w-3xl p-5 rounded-2xl rounded-bl-md shadow-lg prose prose-invert';
+
+            if (files && files.length > 0) {
+                const filesDiv = document.createElement('div');
+                filesDiv.className = 'mb-4 file-preview-grid';
+                files.forEach(file => {
+                    const filePreview = createMessageFilePreview(file);
+                    filesDiv.appendChild(filePreview);
+                });
+                bubble.appendChild(filesDiv);
+            }
+
+            if (content) {
+                if (sender === 'ai') {
+                    bubble.innerHTML += marked.parse(content);
+                    bubble.querySelectorAll('pre code').forEach((block) => {
+                        const pre = block.parentElement;
+                        const wrapper = document.createElement('div');
+                        wrapper.className = 'code-block';
+                        pre.parentNode.insertBefore(wrapper, pre);
+                        wrapper.appendChild(pre);
+                        
+                        const copyBtn = document.createElement('button');
+                        copyBtn.className = 'copy-btn px-3 py-1.5 rounded-lg text-xs font-medium text-gray-300 hover:text-white transition-all flex items-center space-x-1';
+                        copyBtn.innerHTML = '<i data-lucide="copy" class="w-3 h-3"></i><span>Copiar</span>';
+                        copyBtn.onclick = () => copyCode(block.textContent, copyBtn);
+                        wrapper.appendChild(copyBtn);
+                    });
+                    lucide.createIcons();
+                } else {
+                    const text = document.createElement('p');
+                    text.className = 'whitespace-pre-wrap m-0 leading-relaxed';
+                    text.textContent = content;
+                    bubble.appendChild(text);
+                }
+            }
+
+            messageDiv.appendChild(bubble);
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
+        }
+
+        function createMessageFilePreview(file) {
+            const div = document.createElement('div');
+            div.className = 'p-3 bg-dark-lighter rounded-xl text-center border border-dark-border hover-lift';
+
+            const icon = SUPPORTED_TYPES[file.type] || 'file';
+            
+            if (file.type.startsWith('image/') && file.data) {
+                const img = document.createElement('img');
+                img.src = file.data;
+                img.className = 'w-full h-24 object-cover rounded-lg mb-2';
+                div.appendChild(img);
+            } else {
+                const iconSpan = document.createElement('div');
+                iconSpan.className = 'text-gray-400 mb-2';
+                iconSpan.innerHTML = `<i data-lucide="${icon}" class="w-8 h-8 mx-auto"></i>`;
+                div.appendChild(iconSpan);
+            }
+
+            const name = document.createElement('div');
+            name.className = 'text-xs truncate text-gray-400';
+            name.textContent = file.name;
+            div.appendChild(name);
+
+            lucide.createIcons();
+            return div;
+        }
+
+        function copyCode(text, button) {
+            navigator.clipboard.writeText(text);
+            button.innerHTML = '<i data-lucide="check" class="w-3 h-3"></i><span>Copiado!</span>';
+            button.classList.add('text-accent-green');
+            lucide.createIcons();
+            setTimeout(() => {
+                button.innerHTML = '<i data-lucide="copy" class="w-3 h-3"></i><span>Copiar</span>';
+                button.classList.remove('text-accent-green');
+                lucide.createIcons();
+            }, 2000);
+        }
+
+        function showNotification(message, type = 'success') {
+            const notif = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-accent-green' : 'bg-coral';
+            const icon = type === 'success' ? 'check-circle' : 'alert-circle';
+            notif.className = `fixed top-6 right-6 ${bgColor} text-white px-6 py-4 rounded-xl shadow-2xl z-50 font-medium hover-lift flex items-center space-x-2`;
+            notif.innerHTML = `<i data-lucide="${icon}" class="w-5 h-5"></i><span>${message}</span>`;
+            document.body.appendChild(notif);
+            lucide.createIcons();
+            setTimeout(() => {
+                notif.style.opacity = '0';
+                notif.style.transform = 'translateY(-20px)';
+                notif.style.transition = 'all 0.3s';
+                setTimeout(() => notif.remove(), 300);
+            }, 3000);
+        }
+
+        function handleFileUpload(event) {
+            const files = Array.from(event.target.files);
+            
+            files.forEach(file => {
+                if (!SUPPORTED_TYPES[file.type]) {
+                    showNotification(`Tipo não suportado: ${file.type}`, 'error');
+                    return;
+                }
+
+                if (file.size > MAX_FILE_SIZE) {
+                    showNotification(`Arquivo muito grande: ${file.name}`, 'error');
+                    return;
+                }
+
+                selectedFiles.push(file);
+            });
+
+            updateFilePreview();
+            toggleSendButton();
+        }
+
+        function updateFilePreview() {
+            const container = document.getElementById('filePreviewContainer');
+            const list = document.getElementById('filePreviewList');
+            
+            if (selectedFiles.length === 0) {
+                container.classList.add('hidden');
+                return;
+            }
+
+            container.classList.remove('hidden');
+            list.innerHTML = '';
+
+            selectedFiles.forEach((file, index) => {
+                const div = document.createElement('div');
+                div.className = 'relative p-3 bg-dark-lighter rounded-xl border border-dark-border hover-lift';
+
+                const icon = SUPPORTED_TYPES[file.type] || 'file';
+                
+                if (file.type.startsWith('image/')) {
+                    const img = document.createElement('img');
+                    img.src = URL.createObjectURL(file);
+                    img.className = 'w-full h-24 object-cover rounded-lg mb-2';
+                    div.appendChild(img);
+                } else {
+                    const iconSpan = document.createElement('div');
+                    iconSpan.className = 'text-center mb-2 text-gray-400';
+                    iconSpan.innerHTML = `<i data-lucide="${icon}" class="w-8 h-8 mx-auto"></i>`;
+                    div.appendChild(iconSpan);
+                }
+
+                const name = document.createElement('div');
+                name.className = 'text-xs truncate text-center text-gray-400';
+                name.textContent = file.name;
+                div.appendChild(name);
+
+                const removeBtn = document.createElement('button');
+                removeBtn.className = 'absolute -top-2 -right-2 bg-coral text-white rounded-full w-6 h-6 flex items-center justify-center hover:bg-coral-light shadow-lg transition-all';
+                removeBtn.innerHTML = '<i data-lucide="x" class="w-4 h-4"></i>';
+                removeBtn.onclick = () => removeFile(index);
+                div.appendChild(removeBtn);
+
+                list.appendChild(div);
+            });
+            
+            lucide.createIcons();
+        }
+
+        function removeFile(index) {
+            selectedFiles.splice(index, 1);
+            updateFilePreview();
+            toggleSendButton();
+        }
+
+        function clearAllFiles() {
+            selectedFiles = [];
+            document.getElementById('fileInput').value = '';
+            updateFilePreview();
+            toggleSendButton();
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            if (!message && selectedFiles.length === 0) return;
+            if (!apiKey) {
+                showNotification('Configure a API Key primeiro', 'error');
+                toggleSettings();
+                return;
+            }
+
+            const userParts = [];
+            const filesInfo = selectedFiles.map(f => ({ name: f.name, type: f.type }));
+
+            if (message) {
+                userParts.push({ text: message });
+                updateChatTitle(message);
+            }
+
+            if (selectedFiles.length > 0) {
+                const filePromises = selectedFiles.map(file => {
+                    return new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            const base64Data = e.target.result.split(',')[1];
+                            resolve({
+                                inline_data: {
+                                    mime_type: file.type,
+                                    data: base64Data
+                                }
+                            });
+                        };
+                        reader.onerror = reject;
+                        reader.readAsDataURL(file);
+                    });
+                });
+
+                try {
+                    const fileParts = await Promise.all(filePromises);
+                    userParts.push(...fileParts);
+                } catch (error) {
+                    showNotification('Erro ao processar arquivos', 'error');
+                    return;
+                }
+            }
+
+            conversationHistory.push({
+                role: 'user',
+                parts: userParts
+            });
+
+            addMessageToUI('user', message, filesInfo);
+            
+            const chat = chats.find(c => c.id === currentChatId);
+            if (chat) {
+                chat.messages.push({ sender: 'user', content: message, files: filesInfo });
+                chat.apiHistory = conversationHistory;
+                saveChats();
+            }
+
+            input.value = '';
+            clearAllFiles();
+            showTypingIndicator();
+
+            await callGeminiAPI();
+        }
+
+        async function callGeminiAPI() {
+            try {
+                const payload = {
+                    contents: conversationHistory
+                };
+
+                const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error?.message || `Erro ${response.status}`);
+                }
+
+                const data = await response.json();
+                const aiResponse = data.candidates[0].content.parts[0].text || 'Sem resposta';
+                
+                conversationHistory.push({
+                    role: 'model',
+                    parts: [{ text: aiResponse }]
+                });
+
+                addMessageToUI('ai', aiResponse, []);
+
+                const chat = chats.find(c => c.id === currentChatId);
+                if (chat) {
+                    chat.messages.push({ sender: 'ai', content: aiResponse, files: [] });
+                    chat.apiHistory = conversationHistory;
+                    saveChats();
+                }
+
+            } catch (error) {
+                console.error(error);
+                hideTypingIndicator();
+                addMessageToUI('ai', `Erro: ${error.message}`, []);
+                showNotification('Erro ao consultar API', 'error');
+            }
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        }
+    </script>
+</body>
+</html>
